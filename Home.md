@@ -53,3 +53,48 @@ fn main() {
     println!("...{} {}", b, b["name"]);
 }
 ```
+
+```rust
+extern crate rusqlite;
+
+use serde_json::{Value};
+use rusqlite::{Connection};
+use std::path::{Path};
+#[derive(Debug)]
+struct Node {
+   id: u32,
+   data: Value,
+}
+
+fn main() {
+    let db = Connection::open(Path::new("/tmp/hackit.db"))
+        .unwrap();
+
+    let data = json!({
+        "name": "Peter",
+    });
+
+    db.execute("
+    CREATE TABLE IF NOT EXISTS node (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       data BLOB)", &[]).unwrap();
+
+    db.execute("
+    INSERT INTO node (data)
+    VALUES (?)", &[&data]);
+
+    println!("Hello, world!");
+    let mut stmt = db.prepare("SELECT id, data FROM node").unwrap();
+    let mut rows = stmt.query(&[]).unwrap();
+    while let Some(result_row) = rows.next() {
+        let row = result_row.unwrap();
+        let result = Node{
+            id: row.get(0),
+            data: row.get(1)
+        };
+        println!("...{:?}, {}",
+                 result,
+                 result.data["name"]);
+    }
+}
+```
