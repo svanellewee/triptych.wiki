@@ -1,5 +1,23 @@
 Welcome to the triptych wiki!
 
+
+Toml:
+```toml
+[package]
+name = "red-json"
+version = "0.1.0"
+authors = ["Stephan van Ellewee <stephan.vanellewee@takealot.com>"]
+
+[dependencies.serde_json]  
+version = "1.0.17"
+
+[dependencies.rusqlite]
+version = "0.13.0"
+features = ["bundled", "serde_json"]
+~                                                                                                                                                            
+~                                        
+```
+Rust code:
 ```rust
 #[macro_use]
 extern crate serde_json;
