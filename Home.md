@@ -98,3 +98,114 @@ fn main() {
     }
 }
 ```
+
+```rust
+#[macro_use]
+extern crate serde_json;
+
+extern crate rusqlite;
+
+use serde_json::{Value};
+use rusqlite::{Connection};
+use std::path::{Path};
+
+
+#[derive(Debug)]
+struct Node {
+   id: Option<u32>,
+   data: Value,
+}
+
+impl Node {
+   pub fn create(db: &Connection, data: Value) -> Node {
+     db.execute("
+     CREATE TABLE IF NOT EXISTS node (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       data BLOB)", &[]).unwrap();
+
+     db.execute("
+     INSERT INTO node (data)
+      VALUES (?)", &[&data]);
+     
+     Node {
+         id: Some(db.last_insert_rowid() as u32),
+         data: data
+     }
+   }
+}
+
+#[derive(Debug)]
+struct Triple {
+  id: Option<u32>,
+  subject: Node,
+  predicate: Node,
+  object: Node,
+}
+
+impl Triple {
+  pub fn create(db: &Connection,
+                subject: Node,
+                predicate: Node,
+                object: Node) -> Triple {
+     db.execute("
+     CREATE TABLE IF NOT EXISTS triple (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       subject_id INTEGER NOT NULL,
+       predicate_id INTEGER NOT NULL,
+       object_id INTEGER NOT NULL)", &[]).unwrap();
+
+     let subject_id = subject.id.unwrap();
+     let predicate_id = predicate.id.unwrap();
+     let object_id = object.id.unwrap();
+     db.execute("
+        INSERT INTO triple (subject_id, predicate_id, object_id)
+        VALUES (?, ?, ?)", &[&subject_id, &predicate_id, &object_id]);
+        Triple {
+                id: Some(db.last_insert_rowid() as u32),
+                subject: subject,
+                predicate: predicate,
+                object: object,
+         }
+     }
+}
+
+fn main() {
+    let db: Connection = Connection::open(Path::new("/tmp/hackit.db"))
+        .unwrap();
+
+    let data = json!({
+        "name": "Jonah",
+    });
+
+
+    let subject = Node::create(&db, data);
+    let predicate = Node::create(&db, json!({"hair": "colour"}));
+    let object = Node::create(&db, json!({ "colour": "red"}));
+    let relation = Triple::create(&db, subject, predicate, object);
+    println!("..{:?}", subject);
+    /*db.execute("
+    CREATE TABLE IF NOT EXISTS node (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       data BLOB)", &[]).unwrap();
+
+    db.execute("
+    INSERT INTO node (data)
+    VALUES (?)", &[&data]);
+    */
+    println!("Hello, world!");
+    let mut stmt = db.prepare("SELECT id, data FROM node").unwrap();
+    let mut rows = stmt.query(&[]).unwrap();
+    while let Some(result_row) = rows.next() { 
+        let row = result_row.unwrap();
+        let result = Node{
+            id: row.get(0),
+            data: row.get(1) 
+        };
+        println!("...{:?}, {}",
+                 result,
+                 result.data["name"]);
+    }
+}
+
+
+```
